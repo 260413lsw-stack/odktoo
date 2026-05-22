@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Q-Learning 강화학습 기반 로봇 경로 자율 학습 실시간 AI 시뮬레이터">
+    <title>ACS AI | Q-Learning Path Planner</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Plus+Jakarta+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style Sheet -->
+    <link rel="stylesheet" href="ai_style.css">
+</head>
+<body>
+    <!-- Top Tab Navigation Header -->
+    <header class="app-header-nav">
+        <div class="nav-brand">
+            <i class="fa-solid fa-brain nav-logo-icon"></i>
+            <h2>ACS Smart Logistics Platform</h2>
+        </div>
+        <div class="nav-tabs">
+            <a href="index.html" class="nav-tab-btn"><i class="fa-solid fa-diagram-project"></i> ACS GOA 관제</a>
+            <a href="ai_simulator.html" class="nav-tab-btn active"><i class="fa-solid fa-graduation-cap"></i> Q-Learning AI 학습기</a>
+        </div>
+    </header>
+
+    <div class="app-container">
+        <!-- Sidebar: Training Panel -->
+        <aside class="sidebar" role="complementary">
+            <div class="logo-area">
+                <i class="fa-solid fa-robot logo-icon animate-bounce"></i>
+                <div>
+                    <h1>Q-Learning AI</h1>
+                    <span class="subtitle">Path Learning Agent</span>
+                </div>
+            </div>
+
+            <nav class="nav-section">
+                <h2><i class="fa-solid fa-sliders"></i> 학습 하이퍼파라미터</h2>
+                
+                <div class="control-group">
+                    <div class="slider-label">
+                        <label for="param-alpha">학습률 (α, Alpha)</label>
+                        <span id="param-alpha-val">0.1</span>
+                    </div>
+                    <input type="range" id="param-alpha" min="0.01" max="0.5" value="0.1" step="0.01">
+                    <p class="help-text">가장 최근 보상의 반영 비율을 조절합니다.</p>
+                </div>
+
+                <div class="control-group">
+                    <div class="slider-label">
+                        <label for="param-gamma">할인율 (γ, Gamma)</label>
+                        <span id="param-gamma-val">0.9</span>
+                    </div>
+                    <input type="range" id="param-gamma" min="0.5" max="0.99" value="0.9" step="0.05">
+                    <p class="help-text">미래 보상의 가치 가중치를 조절합니다.</p>
+                </div>
+
+                <div class="control-group">
+                    <div class="slider-label">
+                        <label for="param-epsilon">탐험율 (ε, Epsilon)</label>
+                        <span id="param-epsilon-val">0.30</span>
+                    </div>
+                    <input type="range" id="param-epsilon" min="0.0" max="1.0" value="0.30" step="0.05">
+                    <p class="help-text">새로운 길을 무작위로 탐색할 확률입니다.</p>
+                </div>
+
+                <div class="control-group">
+                    <label for="train-speed">학습 속도 모드</label>
+                    <select id="train-speed">
+                        <option value="normal" selected>실시간 보기 (1 Episode/Sec)</option>
+                        <option value="fast">고속 학습 (50 Episodes/Sec)</option>
+                        <option value="turbo">초고속 학습 (200 Episodes/Sec)</option>
+                    </select>
+                </div>
+
+                <div class="action-buttons">
+                    <button id="btn-train-toggle" class="btn btn-primary">
+                        <i class="fa-solid fa-play"></i> <span id="train-toggle-text">학습 시작</span>
+                    </button>
+                    <button id="btn-reset-q" class="btn btn-secondary">
+                        <i class="fa-solid fa-trash-can"></i> Q-Table 초기화
+                    </button>
+                    <button id="btn-reset-env" class="btn btn-secondary">
+                        <i class="fa-solid fa-arrows-rotate"></i> 환경 레이아웃 재배치
+                    </button>
+                </div>
+            </nav>
+
+            <div class="academic-note">
+                <h3><i class="fa-solid fa-circle-info"></i> 학술 탐구 포인트</h3>
+                <p>격자 내의 <strong>투명한 화살표</strong>는 해당 위치에서 각 방향으로 움직였을 때 로봇이 평가한 Q-value의 상대적 가치 크기입니다. 학습량이 축적되면서 골(Goal)을 향하는 최적의 경로상의 화살표가 선명해지는 과정을 관찰할 수 있습니다.</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content" role="main">
+            <!-- Header Status -->
+            <header class="main-header">
+                <div class="header-title">
+                    <h2>강화학습 기반 최적 회피 경로 학습기</h2>
+                    <p>마르코프 결정 과정(MDP)을 기반으로 로봇이 장애물과 병목을 스스로 극복해 나가는 과정</p>
+                </div>
+                <div class="indicator-badge" id="learning-status-badge">
+                    <span class="pulse-dot"></span>
+                    <span id="learning-status-text">Ready to Train</span>
+                </div>
+            </header>
+
+            <!-- Dashboard Stats -->
+            <section class="dashboard-grid">
+                <div class="stat-card" id="card-episode">
+                    <div class="stat-icon"><i class="fa-solid fa-repeat"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-title">진행된 에피소드</span>
+                        <h3 class="stat-value" id="val-episode">0</h3>
+                        <span class="stat-desc">총 반복 학습 횟수</span>
+                    </div>
+                </div>
+                <div class="stat-card" id="card-steps">
+                    <div class="stat-icon"><i class="fa-solid fa-shoe-prints"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-title">현재 단계(Steps)</span>
+                        <h3 class="stat-value" id="val-steps">0</h3>
+                        <span class="stat-desc">현재 에피소드 내 이동 수</span>
+                    </div>
+                </div>
+                <div class="stat-card" id="card-reward">
+                    <div class="stat-icon"><i class="fa-solid fa-award"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-title">최근 에피소드 보상</span>
+                        <h3 class="stat-value" id="val-reward">0.0</h3>
+                        <span class="stat-desc">목적지 도착(+100), 충돌(-20)</span>
+                    </div>
+                </div>
+                <div class="stat-card" id="card-avg-reward">
+                    <div class="stat-icon"><i class="fa-solid fa-chart-bar"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-title">최근 50회 평균 보상</span>
+                        <h3 class="stat-value" id="val-avg-reward">0.0</h3>
+                        <span class="stat-desc">학습 수렴 판정 지표</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Canvas Workspace -->
+            <section class="canvas-workspace">
+                <div class="canvas-container">
+                    <canvas id="ai-canvas" width="900" height="550"></canvas>
+                    <div class="canvas-overlay">
+                        <!-- Legend overlay -->
+                        <div class="legend-box">
+                            <span class="legend-item"><span class="color-dot agent-dot"></span>자율 학습 로봇</span>
+                            <span class="legend-item"><span class="color-dot goal-dot"></span>목적지 (Goal)</span>
+                            <span class="legend-item"><span class="color-dot obstacle-dot"></span>장애물 (Shelf)</span>
+                            <span class="legend-item"><span class="color-dot q-vector-dot"></span>Q-value 방향 벡터</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Performance Analysis -->
+            <section class="performance-summary">
+                <div class="summary-card">
+                    <h3><i class="fa-solid fa-bezier-curve"></i> 벨만 방정식 상태 평가</h3>
+                    <div class="performance-bars">
+                        <div class="bar-group">
+                            <div class="bar-info">
+                                <span>학습 수렴도 (Convergence Rate)</span>
+                                <span id="convergence-val">0%</span>
+                            </div>
+                            <div class="bar-wrapper">
+                                <div class="bar-fill" id="convergence-bar" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Main Logic Script -->
+    <script src="ai_app.js"></script>
+</body>
+</html>
