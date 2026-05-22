@@ -32,6 +32,38 @@ let simulation = {
 const canvas = document.getElementById('sim-canvas');
 const ctx = canvas.getContext('2d');
 
+// CanvasRenderingContext2D.roundRect Polyfill
+if (typeof CanvasRenderingContext2D.prototype.roundRect !== 'function') {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii) {
+        if (!radii) radii = 0;
+        if (typeof radii === 'number') {
+            radii = { tl: radii, tr: radii, br: radii, bl: radii };
+        } else if (Array.isArray(radii)) {
+            if (radii.length === 1) {
+                radii = { tl: radii[0], tr: radii[0], br: radii[0], bl: radii[0] };
+            } else if (radii.length === 2) {
+                radii = { tl: radii[0], tr: radii[1], br: radii[0], bl: radii[1] };
+            } else if (radii.length === 4) {
+                radii = { tl: radii[0], tr: radii[1], br: radii[2], bl: radii[3] };
+            }
+        }
+        
+        let r = { tl: radii.tl || 0, tr: radii.tr || 0, br: radii.br || 0, bl: radii.bl || 0 };
+        this.beginPath();
+        this.moveTo(x + r.tl, y);
+        this.lineTo(x + w - r.tr, y);
+        this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+        this.lineTo(x + w, y + h - r.br);
+        this.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+        this.lineTo(x + r.bl, y + h);
+        this.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+        this.lineTo(x, y + r.tl);
+        this.quadraticCurveTo(x, y, x + r.tl, y);
+        this.closePath();
+        return this;
+    };
+}
+
 // Obstacle (Shelf Layout) & Bottleneck Zones
 // 0: empty path, 1: shelf (obstacle)
 function initMap() {
