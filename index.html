@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Grasshopper Optimization Algorithm (GOA) 기반의 ACS 로봇 물류 병목 현상 실시간 시뮬레이터">
+    <title>ACS GOA | Swarm Intelligence Logistics Simulator</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Plus+Jakarta+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar: Control Panel -->
+        <aside class="sidebar" role="complementary">
+            <div class="logo-area">
+                <i class="fa-solid fa-microchip-heading logo-icon"></i>
+                <div>
+                    <h1>ACS GOA</h1>
+                    <span class="subtitle">Swarm Intelligence Simulator</span>
+                </div>
+            </div>
+
+            <nav class="nav-section">
+                <h2><i class="fa-solid fa-sliders"></i> 제어 패널</h2>
+                <div class="control-group">
+                    <label for="algorithm-mode">적용 알고리즘</label>
+                    <select id="algorithm-mode">
+                        <option value="static-a-star">A* 고정 최단경로 (Static A*)</option>
+                        <option value="acs-goa" selected>ACS GOA (Dynamic Swarm)</option>
+                    </select>
+                    <p class="help-text">고정 경로(A*)와 메뚜기 군집 최적화(GOA) 기반 동적 충돌 회피 방식을 비교해 보세요.</p>
+                </div>
+
+                <div class="control-group">
+                    <div class="slider-label">
+                        <label for="robot-count">로봇 대수</label>
+                        <span id="robot-count-val">12대</span>
+                    </div>
+                    <input type="range" id="robot-count" min="4" max="30" value="12" step="2">
+                </div>
+
+                <div class="control-group">
+                    <div class="slider-label">
+                        <label for="sim-speed">시뮬레이션 속도</label>
+                        <span id="sim-speed-val">1.0x</span>
+                    </div>
+                    <input type="range" id="sim-speed" min="0.5" max="3.0" value="1.0" step="0.5">
+                </div>
+
+                <div class="control-group header-expandable">
+                    <h3><i class="fa-solid fa-square-root-variable"></i> GOA 알고리즘 파라미터</h3>
+                </div>
+                <div class="nested-controls">
+                    <div class="control-group">
+                        <div class="slider-label">
+                            <label for="goa-repulsion">로봇 간 반발 계수 (c1)</label>
+                            <span id="goa-repulsion-val">0.6</span>
+                        </div>
+                        <input type="range" id="goa-repulsion" min="0.1" max="1.5" value="0.6" step="0.1">
+                    </div>
+                    <div class="control-group">
+                        <div class="slider-label">
+                            <label for="goa-attraction">목적지 인력 계수 (c2)</label>
+                            <span id="goa-attraction-val">0.8</span>
+                        </div>
+                        <input type="range" id="goa-attraction" min="0.2" max="2.0" value="0.8" step="0.1">
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button id="btn-play-pause" class="btn btn-primary">
+                        <i class="fa-solid fa-pause"></i> <span id="play-pause-text">일시정지</span>
+                    </button>
+                    <button id="btn-reset" class="btn btn-secondary">
+                        <i class="fa-solid fa-arrows-rotate"></i> 시뮬레이션 초기화
+                    </button>
+                </div>
+            </nav>
+
+            <div class="academic-note">
+                <h3><i class="fa-solid fa-graduation-cap"></i> 학술 탐구 포인트</h3>
+                <p>로봇이 좁은 교차로(병목 지점)를 지날 때 작동하는 상호 벡터 작용을 확인하세요. 메뚜기 군집의 반발력 공식 $s(r)$이 교착 상태(Deadlock)를 차단하는 원리를 시각화 벡터 화살표를 통해 관찰할 수 있습니다.</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content" role="main">
+            <!-- Header Status -->
+            <header class="main-header">
+                <div class="header-title">
+                    <h2>실시간 물류 로봇 관제 모니터링</h2>
+                    <p>격자망 형태의 물류창고 내부에서 다중 AMR/AGV 로봇 간 교차 정체 제어 시각화</p>
+                </div>
+                <div class="indicator-badge" id="algo-indicator">
+                    <span class="pulse-dot"></span>
+                    <span id="current-algo-name">ACS GOA Mode</span>
+                </div>
+            </header>
+
+            <!-- Dashboard Stats -->
+            <section class="dashboard-grid">
+                <div class="stat-card" id="card-throughput">
+                    <div class="stat-icon"><i class="fa-solid fa-truck-ramp-box"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-title">누적 물류 처리량</span>
+                        <h3 class="stat-value" id="val-throughput">0</h3>
+                        <span class="stat-desc">완료된 배송 수 (건)</span>
+                    </div>
+                </div>
+                <div class="stat-card" id="card-delay">
+                    <div class="stat-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-title">평균 대기 지연</span>
+                        <h3 class="stat-value" id="val-delay">0.0s</h3>
+                        <span class="stat-desc">로봇 당 평균 병목 대기 시간</span>
+                    </div>
+                </div>
+                <div class="stat-card" id="card-deadlock">
+                    <div class="stat-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-title">교착(Deadlock) 발생</span>
+                        <h3 class="stat-value" id="val-deadlock">0</h3>
+                        <span class="stat-desc">1초 이상 정지된 충돌 상태</span>
+                    </div>
+                </div>
+                <div class="stat-card" id="card-efficiency">
+                    <div class="stat-icon"><i class="fa-solid fa-gauge-high"></i></div>
+                    <div class="stat-data">
+                        <span class="stat-title">시스템 효율성</span>
+                        <h3 class="stat-value" id="val-efficiency">100%</h3>
+                        <span class="stat-desc">이상적 이동 시간 대비 효율</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Canvas Workspace -->
+            <section class="canvas-workspace">
+                <div class="canvas-container">
+                    <canvas id="sim-canvas" width="900" height="550"></canvas>
+                    <div class="canvas-overlay" id="canvas-overlay">
+                        <!-- Legend overlay -->
+                        <div class="legend-box">
+                            <span class="legend-item"><span class="color-dot robot-goa"></span>AGV (GOA)</span>
+                            <span class="legend-item"><span class="color-dot robot-static"></span>AGV (A*)</span>
+                            <span class="legend-item"><span class="color-dot destination"></span>목적지</span>
+                            <span class="legend-item"><span class="color-dot obstacle"></span>적재 선반(장애물)</span>
+                            <span class="legend-item"><span class="color-dot bottleneck-zone"></span>병목 다발 구역</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Performance Chart or Summary -->
+            <section class="performance-summary">
+                <div class="summary-card">
+                    <h3><i class="fa-solid fa-chart-line"></i> 탐구 분석 대시보드</h3>
+                    <div class="performance-bars">
+                        <div class="bar-group">
+                            <div class="bar-info">
+                                <span>정체 발생률 (Congestion Rate)</span>
+                                <span id="congestion-rate-val">0%</span>
+                            </div>
+                            <div class="bar-wrapper">
+                                <div class="bar-fill" id="congestion-bar" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                        <div class="bar-group">
+                            <div class="bar-info">
+                                <span>경로 우회 지수 (Rerouting Factor)</span>
+                                <span id="reroute-val">1.0x</span>
+                            </div>
+                            <div class="bar-wrapper">
+                                <div class="bar-fill" id="reroute-bar" style="width: 10%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Main Logic Script -->
+    <script src="app.js"></script>
+</body>
+</html>
